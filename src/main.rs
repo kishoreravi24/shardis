@@ -1,3 +1,4 @@
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
 #[tokio::main]
@@ -6,7 +7,33 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Shardis starting...");
 
     loop {
-        let (socket, addr) = listener.accept().await?;
+        let (mut socket, addr) = listener.accept().await?;
         println!("new connection accepted from: {}", addr);
+
+        // Spawn a new concurrent task for each client so the server keeps accepting new ones
+        tokio::spawn(async move {
+            let mut buffer = [0u8; 1024];
+
+            loop {
+                let n = match socket.read(&mut buffer).await {
+                    Ok(0) => {
+                        println!("Client {} disconnected:", addr);
+                        break;
+                    }
+                    Ok(n) => n,
+                    Err(e) => {
+                        eprintln!("Failed to read from socker: {}", e);
+                        break;
+                    }
+                };
+
+                println!(
+                    "Read {} bytes from {} and data {:?}",
+                    n,
+                    addr,
+                    std::str::from_utf8(&buffer[..n])
+                );
+            }
+        });
     }
 }
