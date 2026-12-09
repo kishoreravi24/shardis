@@ -33,6 +33,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     addr,
                     std::str::from_utf8(&buffer[..n])
                 );
+
+                // Write towards the TCP connection
+                match socket.write_all(b"PONG!\n").await {
+                    Ok(()) => {
+                        println!("Success write to socket: {}", addr);
+                    },
+                    Err(e) => {
+                        eprintln!("Failed to write to socket: {}", e);
+                        break;
+                    }
+                }
             }
         });
     }
