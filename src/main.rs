@@ -37,11 +37,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     std::str::from_utf8(&buffer[..n])
                 );
 
-                let parsedValue: Vec<String> = resp::parse(&buffer, n);
-                println!("parsed value from the resp: {:?}", parsedValue);
+                let parsed_value: Vec<String> = match resp::parse(&buffer[..n]) {
+                    Some(value) => value,
+                    None => {
+                        eprintln!("Invalid RESP from: {}", addr);
+                        continue;
+                    }
+                };
+
+                println!("Parsed value from the resp: {:?}", parsed_value);
 
                 // Write towards the TCP connection
-                match socket.write_all(b"PONG!\n").await {
+                let reply: &[u8] = if parsed_value[0].eq_ignore_ascii_case("command") {
+                    b"*0\r\n"          // empty array: "I have no docs for you", and redis-cli is fine with it
+                } else {
+                    b"+PONG\r\n"       // valid RESP simple string
+                };
+
+                match socket.write_all(reply).await {
                     Ok(()) => {
                         println!("Success write to socket: {}", addr);
                     },
